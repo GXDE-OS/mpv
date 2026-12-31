@@ -1,0 +1,23 @@
+Description: opengl/context: require swap_buffers param for FenceSync
+ The libmpv render API never calls ra_gl_ctx_swap_buffers(), so the GLsync
+ fences created in ra_gl_ctx_submit_frame() are never deleted. Every rendered
+ frame leaks one fence; on some Mesa drivers a fence also owns a file
+ descriptor. This shows up as slow, unbounded memory growth (and, on those
+ drivers, an fd leak) in long-running libmpv embedders such as
+ gxde-movie/deepin-movie.
+Origin: upstream, https://github.com/mpv-player/mpv/commit/f74adc4243bd9e1a8ee96d187c939e6232510650
+Bug: https://github.com/mpv-player/mpv/issues/17217
+Bug: https://github.com/mpv-player/mpv/issues/18214
+Applied-Upstream: 0.42.0
+---
+--- a/video/out/opengl/context.c
++++ b/video/out/opengl/context.c
+@@ -232,7 +232,7 @@ bool ra_gl_ctx_submit_frame(struct ra_swapchain *sw, const struct vo_frame *fram
+     if (p->opts->use_glfinish)
+         gl->Finish();
+ 
+-    if (gl->FenceSync) {
++    if (gl->FenceSync && p->params.swap_buffers) {
+         GLsync fence = gl->FenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+         if (fence)
+             MP_TARRAY_APPEND(p, p->vsync_fences, p->num_vsync_fences, fence);
